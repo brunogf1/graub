@@ -144,11 +144,12 @@
           <Font name="Segoe UI" size="14" style="0"/>
         </Property>
         <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
-          <StringArray count="4">
-            <StringItem index="0" value="Item 1"/>
-            <StringItem index="1" value="Item 2"/>
-            <StringItem index="2" value="Item 3"/>
-            <StringItem index="3" value="Item 4"/>
+          <StringArray count="5">
+            <StringItem index="0" value="Identifica&#xe7;&#xe3;o"/>
+            <StringItem index="1" value="An&#xe1;lise"/>
+            <StringItem index="2" value="Corre&#xe7;&#xe3;o"/>
+            <StringItem index="3" value="Teste"/>
+            <StringItem index="4" value="Valida&#xe7;&#xe3;o do usu&#xe1;rio"/>
           </StringArray>
         </Property>
       </Properties>
@@ -163,10 +164,10 @@
         </Property>
         <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
           <StringArray count="4">
-            <StringItem index="0" value="Item 1"/>
-            <StringItem index="1" value="Item 2"/>
-            <StringItem index="2" value="Item 3"/>
-            <StringItem index="3" value="Item 4"/>
+            <StringItem index="0" value="Descri&#xe7;&#xe3;o"/>
+            <StringItem index="1" value="Print"/>
+            <StringItem index="2" value="Resultado de teste"/>
+            <StringItem index="3" value="Aprova&#xe7;&#xe3;o"/>
           </StringArray>
         </Property>
       </Properties>
@@ -278,3 +279,8 @@
     </Component>
   </SubComponents>
 </Form>
+
+
+
+
+

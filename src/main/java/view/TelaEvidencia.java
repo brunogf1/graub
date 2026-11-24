@@ -36,8 +36,11 @@ public File getAnexo() { return anexo; }
 // Chame logo depois de criar o diálogo, antes do setVisible(true)
 public void preparar(String numeroChamado, String etapaInicial) {
     lblTitulo.setText("Nova evidência · Chamado #" + numeroChamado);
-    cmbEtapa.setSelectedItem(etapaInicial);
-    lblAutor.setText("Autor: Maria Souza (automático)");
+    String etapa=app.AppService.ETAPAS.contains(etapaInicial)?etapaInicial:"Identificação";
+    cmbEtapa.setSelectedItem(etapa);
+    String tipoObrigatorio=app.AppService.tipoObrigatorio(etapa);
+    cmbTipo.setSelectedItem(tipoObrigatorio==null?"Descrição":tipoObrigatorio);
+    lblAutor.setText("Autor: " + (app.Sessao.usuario()==null?"":app.Sessao.usuario().nome()) + " (automático)");
     lblData.setText("Data: " + LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
 }
@@ -68,11 +71,9 @@ private void salvar() {
         return;
     }
     if (tp.equals("Print") && anexo == null) {
-        JOptionPane.showMessageDialog(this, "Para o tipo Print, escolha o arquivo da imagem.",
-                "Atenção", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this,"Para o tipo Print, escolha o arquivo da imagem.","Atenção",JOptionPane.WARNING_MESSAGE);
         return;
     }
-
     etapa = cmbEtapa.getSelectedItem().toString();
     tipo = tp;
     texto = t;
@@ -115,10 +116,10 @@ private void salvar() {
         jLabel2.setText("Tipo de Evidência");
 
         cmbEtapa.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        cmbEtapa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        cmbEtapa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Identificação", "Análise", "Correção", "Teste", "Validação do usuário" }));
 
         cmbTipo.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        cmbTipo.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        cmbTipo.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Descrição", "Print", "Resultado de teste", "Aprovação" }));
 
         jLabel3.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel3.setText("Texto");
@@ -293,3 +294,13 @@ private void salvar() {
     private javax.swing.JTextArea txtTexto;
     // End of variables declaration//GEN-END:variables
 }
+
+
+
+
+
+
+
+
+
+
