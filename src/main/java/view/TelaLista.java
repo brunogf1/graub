@@ -131,7 +131,7 @@ private void abrirSelecionado() {
         btnSair = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setPreferredSize(new java.awt.Dimension(1024, 720));
+        setPreferredSize(new java.awt.Dimension(1024, 730));
         setResizable(false);
         getContentPane().setLayout(null);
 
@@ -188,7 +188,6 @@ private void abrirSelecionado() {
         btnChamados.setText("Chamados");
         btnChamados.setBorderPainted(false);
         btnChamados.setDefaultCapable(false);
-        btnChamados.addActionListener(this::btnChamadosActionPerformed);
 
         btnPainel.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         btnPainel.setText("Painel");
@@ -239,10 +238,6 @@ private void abrirSelecionado() {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
-
-    private void btnChamadosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnChamadosActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnChamadosActionPerformed
 
     /**
      * @param args the command line arguments

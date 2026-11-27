@@ -180,7 +180,6 @@ private void abrirSelecionado() {
         btnChamados.setText("Chamados");
         btnChamados.setBorderPainted(false);
         btnChamados.setDefaultCapable(false);
-        btnChamados.addActionListener(this::btnChamadosActionPerformed);
 
         btnPainel.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         btnPainel.setText("Painel");
@@ -309,7 +308,6 @@ private void abrirSelecionado() {
 
         chkSomentePend.setSelected(true);
         chkSomentePend.setText("Somente com Pendências");
-        chkSomentePend.addActionListener(this::chkSomentePendActionPerformed);
         getContentPane().add(chkSomentePend);
         chkSomentePend.setBounds(330, 232, 220, 32);
 
@@ -340,14 +338,6 @@ private void abrirSelecionado() {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
-
-    private void btnChamadosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnChamadosActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnChamadosActionPerformed
-
-    private void chkSomentePendActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkSomentePendActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_chkSomentePendActionPerformed
 
     /**
      * @param args the command line arguments
