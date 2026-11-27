@@ -1,5 +1,9 @@
 package view;
 
+import app.AppService;
+import app.Chamado;
+import app.Sessao;
+
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.regex.Pattern;
@@ -20,8 +24,10 @@ public TelaLista() {
     initComponents();
     setLocationRelativeTo(null);
     configurarTabela();
-    carregarDadosFicticios();
+    carregarChamados();
     atualizarRodape();
+
+    if (Sessao.usuario()!=null) lblAnalista.setText("Analista: " + Sessao.usuario().nome());
     configurarEventos();
 }
 
@@ -29,28 +35,36 @@ private void configurarEventos() {
     btnBuscar.addActionListener(e -> buscar());
     txtBusca.addActionListener(e -> buscar()); // Enter no campo também busca
     btnNovo.addActionListener(e -> novoChamado());
+    javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+    javax.swing.JMenuItem editar = new javax.swing.JMenuItem("Editar chamado");
+    javax.swing.JMenuItem excluir = new javax.swing.JMenuItem("Excluir chamado");
+    editar.addActionListener(e -> editarSelecionado());
+    excluir.addActionListener(e -> excluirSelecionado());
+    menu.add(editar); menu.add(excluir);
+    tblChamados.setComponentPopupMenu(menu);
     btnAbrir.addActionListener(e -> abrirSelecionado());
     btnPainel.addActionListener(e -> {
         dispose();
         new TelaPainel().setVisible(true);
     });
     btnSair.addActionListener(e -> {
+        Sessao.encerrar();
         dispose();
         new TelaLogin().setVisible(true);
     });
     tblChamados.addMouseListener(new MouseAdapter() {
-        @Override
-        public void mouseClicked(MouseEvent e) {
-            if (e.getClickCount() == 2) {
-                abrirSelecionado(); // duplo clique abre
-            }
+        private void selecionarPopup(MouseEvent e) {
+            if(e.isPopupTrigger()) { int row=tblChamados.rowAtPoint(e.getPoint()); if(row>=0) tblChamados.setRowSelectionInterval(row,row); }
         }
+        @Override public void mousePressed(MouseEvent e) { selecionarPopup(e); }
+        @Override public void mouseReleased(MouseEvent e) { selecionarPopup(e); }
+        @Override public void mouseClicked(MouseEvent e) { if(e.getClickCount()==2) abrirSelecionado(); }
     });
 }
 
 private void configurarTabela() {
     modelo = new DefaultTableModel(
-            new Object[]{"Nº", "Título", "Analista", "Etapa atual", "Status"}, 0) {
+            new Object[]{"Nº", "Título", "Analista", "Completude", "Status"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false; // tabela só de leitura
@@ -65,17 +79,14 @@ private void configurarTabela() {
     tblChamados.getColumnModel().getColumn(4).setMaxWidth(110);
 }
 
-// Dados fictícios só para a demonstração; depois vêm do ChamadoDAO.
-private void carregarDadosFicticios() {
-    modelo.addRow(new Object[]{"10234", "Erro ao emitir relatório de estoque", "Maria Souza", "Teste", "Pendente"});
-    modelo.addRow(new Object[]{"10231", "Lentidão na tela de pedidos", "Carlos Lima", "Análise", "Pendente"});
-    modelo.addRow(new Object[]{"10227", "Ajuste de máscara de CPF no cadastro", "Maria Souza", "Validação", "Completo"});
-    modelo.addRow(new Object[]{"10219", "Falha na importação de planilha", "João Pereira", "Correção", "Pendente"});
-    modelo.addRow(new Object[]{"10212", "Permissão de acesso ao módulo fiscal", "Carlos Lima", "Encerrado", "Completo"});
+private void carregarChamados() {
+    modelo.setRowCount(0);
+    for (Chamado c : AppService.listar("")) {
+        modelo.addRow(new Object[]{c.numero(), c.titulo(), c.responsavel(), c.completude() + "%", c.status()});
+    }
 }
-
 private void atualizarRodape() {
-    lblRodape.setText("Mostrando " + tblChamados.getRowCount() + " chamados (dados fictícios)");
+    lblRodape.setText("Mostrando " + tblChamados.getRowCount() + " chamados");
 }
 
 private void buscar() {
@@ -89,15 +100,28 @@ private void buscar() {
 }
 
 private void novoChamado() {
-    TelaCadastro dlg = new TelaCadastro(this, true); // true = bloqueia a lista até fechar
+    TelaCadastro dlg = new TelaCadastro(this, true);
     dlg.setVisible(true);
     if (dlg.isSalvo()) {
-        modelo.addRow(new Object[]{dlg.getNumero(), dlg.getTitulo(),
-                dlg.getAnalista(), "Identificação", "Pendente"});
-        atualizarRodape();
+        try { AppService.salvarChamado(dlg.getNumero(),dlg.getTitulo(),dlg.getDescricao(),dlg.getAnalista(),Sessao.usuario().id(),null); carregarChamados(); atualizarRodape(); }
+        catch (RuntimeException ex) { JOptionPane.showMessageDialog(this,ex.getMessage(),"Erro",JOptionPane.ERROR_MESSAGE); }
     }
 }
-
+private Chamado chamadoSelecionado() {
+    int linha=tblChamados.getSelectedRow();
+    if(linha<0){JOptionPane.showMessageDialog(this,"Selecione um chamado na tabela.");return null;}
+    return AppService.porNumero(tblChamados.getValueAt(linha,0).toString());
+}
+private void editarSelecionado() {
+    Chamado chamado=chamadoSelecionado(); if(chamado==null)return;
+    TelaCadastro dlg=new TelaCadastro(this,true); dlg.prepararEdicao(chamado); dlg.setVisible(true);
+    if(dlg.isSalvo())try{AppService.salvarChamado(dlg.getNumero(),dlg.getTitulo(),dlg.getDescricao(),dlg.getAnalista(),Sessao.usuario().id(),chamado.id());carregarChamados();atualizarRodape();}catch(RuntimeException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Erro",JOptionPane.ERROR_MESSAGE);}
+}
+private void excluirSelecionado() {
+    Chamado chamado=chamadoSelecionado(); if(chamado==null)return;
+    int ok=JOptionPane.showConfirmDialog(this,"Excluir o chamado "+chamado.numero()+" e suas evidências?","Confirmação",JOptionPane.YES_NO_OPTION);
+    if(ok==JOptionPane.YES_OPTION)try{AppService.excluir(chamado.id());carregarChamados();atualizarRodape();}catch(RuntimeException ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Erro",JOptionPane.ERROR_MESSAGE);}
+}
 private void abrirSelecionado() {
     int linha = tblChamados.getSelectedRow();
     if (linha < 0) {
@@ -131,7 +155,7 @@ private void abrirSelecionado() {
         btnSair = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setPreferredSize(new java.awt.Dimension(1024, 730));
+        setPreferredSize(new java.awt.Dimension(1024, 750));
         setResizable(false);
         getContentPane().setLayout(null);
 
@@ -237,6 +261,7 @@ private void abrirSelecionado() {
         pnlTopo.setBounds(0, 0, 1024, 56);
 
         pack();
+        setLocationRelativeTo(null);
     }// </editor-fold>//GEN-END:initComponents
 
     /**
@@ -281,3 +306,10 @@ private void abrirSelecionado() {
     private javax.swing.JTextField txtBusca;
     // End of variables declaration//GEN-END:variables
 }
+
+
+
+
+
+
+

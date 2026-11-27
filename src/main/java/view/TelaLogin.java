@@ -1,5 +1,8 @@
 package view;
 
+import app.AppService;
+import app.Sessao;
+
 import javax.swing.JOptionPane;
 
 public class TelaLogin extends javax.swing.JFrame {
@@ -13,24 +16,26 @@ public class TelaLogin extends javax.swing.JFrame {
         btnEntrar.addActionListener(e -> entrar());
     }
     
-    public void entrar(){
-        String usuario = txtUsuario.getText().trim();   
-        String senha = new String(txtSenha.getPassword());
-        
-        if (usuario.isEmpty() || senha.isEmpty()){
-            JOptionPane.showMessageDialog(this, "Informe usuário e senha.", "Atenção", JOptionPane.WARNING_MESSAGE);
+    public void entrar() {
+        String usuario=txtUsuario.getText().trim();
+        String senha=new String(txtSenha.getPassword());
+        if(usuario.isEmpty()||senha.isEmpty()) {
+            JOptionPane.showMessageDialog(this,"Informe usuário e senha.","Atenção",JOptionPane.WARNING_MESSAGE);
             return;
         }
-        
-        if(usuario.equals("usu") && senha.equals("123")){
+        try {
+            app.Usuario autenticado=AppService.autenticar(usuario,senha);
+            if(autenticado==null) {
+                JOptionPane.showMessageDialog(this,"Usuário ou senha inválidos","Erro",JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            Sessao.iniciar(autenticado);
             dispose();
             new TelaLista().setVisible(true);
-        }else{
-            JOptionPane.showMessageDialog(this, "Usuário ou senha inválidos", "Erro", JOptionPane.ERROR_MESSAGE);
+        } catch(RuntimeException ex) {
+            JOptionPane.showMessageDialog(this,ex.getMessage(),"Erro",JOptionPane.ERROR_MESSAGE);
         }
     }
-
-
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -160,3 +165,6 @@ public class TelaLogin extends javax.swing.JFrame {
     private javax.swing.JTextField txtUsuario;
     // End of variables declaration//GEN-END:variables
 }
+
+
+

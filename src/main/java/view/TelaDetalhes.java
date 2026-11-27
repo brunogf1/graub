@@ -1,5 +1,10 @@
 package view;
 
+import app.AppService;
+import app.Chamado;
+import app.Evidencia;
+import app.Sessao;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.regex.Pattern;
@@ -16,11 +21,8 @@ public class TelaDetalhes extends javax.swing.JFrame {
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaDetalhes.class.getName());
 
- private static final String[] ETAPAS =
-        {"Identificação", "Análise", "Correção", "Teste", "Validação do usuário"};
-// tipo de evidência obrigatório por etapa (null = sem regra)
-private static final String[] TIPO_OBRIGATORIO =
-        {"Descrição", null, null, "Resultado de teste", "Aprovação"};
+ private static final String[] ETAPAS = {"Identificação", "Análise", "Correção", "Teste", "Validação do usuário"};
+private static final String[] TIPO_OBRIGATORIO = {"Descrição", null, null, "Resultado de teste", "Aprovação"};
 private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
 private final String numero;
@@ -40,7 +42,7 @@ public TelaDetalhes(String numero, String titulo, String analista) {
     lstPendencias.setModel(modeloPend);
     lstPendencias.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     barCompletude.setStringPainted(true);
-    carregarDadosFicticios();
+    carregarEvidencias();
     atualizar();
     configurarEventos();
 }
@@ -54,7 +56,7 @@ private void configurarEventos() {
 
 private void configurarTabela() {
     modelo = new DefaultTableModel(
-            new Object[]{"Etapa", "Tipo", "Descrição", "Autor", "Data"}, 0) {
+            new Object[]{"Etapa", "Tipo", "Descrição", "Autor", "Data", "Arquivo"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -69,99 +71,82 @@ private void configurarTabela() {
     tblEvidencias.getColumnModel().getColumn(2).setPreferredWidth(220);
     tblEvidencias.getColumnModel().getColumn(3).setPreferredWidth(100);
     tblEvidencias.getColumnModel().getColumn(4).setPreferredWidth(100);
+    tblEvidencias.getColumnModel().getColumn(5).setMinWidth(0);
+    tblEvidencias.getColumnModel().getColumn(5).setMaxWidth(0);
+    tblEvidencias.getColumnModel().getColumn(5).setWidth(0);
+    tblEvidencias.addMouseListener(new java.awt.event.MouseAdapter() {
+        @Override public void mouseClicked(java.awt.event.MouseEvent e) { if(e.getClickCount()==2) abrirAnexoSelecionado(); }
+    });
 }
 
-private void carregarDadosFicticios() {
-    modelo.addRow(new Object[]{"Identificação", "Descrição", "Relatório de estoque retorna erro 500 ao filtrar por depósito.", "Maria Souza", "10/11/2026 09:12"});
-    modelo.addRow(new Object[]{"Identificação", "Print", "tela-erro-500.png", "Maria Souza", "10/11/2026 09:14"});
-    modelo.addRow(new Object[]{"Análise", "Descrição", "Procedure não trata depósito nulo na consulta.", "Maria Souza", "10/11/2026 11:40"});
-    modelo.addRow(new Object[]{"Correção", "Descrição", "Ajuste aplicado e publicado em homologação.", "Maria Souza", "11/11/2026 15:05"});
+private void carregarEvidencias() {
+    modelo.setRowCount(0);
+    Chamado chamado=AppService.porNumero(numero);
+    if(chamado==null)return;
+    for(Evidencia e:AppService.evidencias(chamado.id())) modelo.addRow(new Object[]{e.etapa(),e.tipo(),e.descricao(),e.autor(),e.data().format(FMT),e.caminhoArquivo()==null?"":e.caminhoArquivo()});
 }
-
-private boolean existe(String etapa, String tipo) {
-    for (int i = 0; i < modelo.getRowCount(); i++) {
-        if (modelo.getValueAt(i, 0).equals(etapa) && modelo.getValueAt(i, 1).equals(tipo)) {
-            return true;
-        }
-    }
+private void abrirAnexoSelecionado() {
+    int linha=tblEvidencias.getSelectedRow(); if(linha<0)return;
+    int modeloLinha=tblEvidencias.convertRowIndexToModel(linha);
+    String caminho=String.valueOf(modelo.getValueAt(modeloLinha,5)); if(caminho.isBlank())return;
+    try { if(java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(java.nio.file.Path.of(caminho).toFile()); }
+    catch(java.io.IOException ex) { JOptionPane.showMessageDialog(this,"Não foi possível abrir o anexo: "+ex.getMessage(),"Anexo",JOptionPane.ERROR_MESSAGE); }
+}
+private boolean existe(String etapa,String tipo) {
+    for(int i=0;i<modelo.getRowCount();i++)
+        if(modelo.getValueAt(i,0).equals(etapa)&&modelo.getValueAt(i,1).equals(tipo))return true;
     return false;
 }
-
-// Recalcula pendências, faixa de etapas, barra e botão Encerrar.
-// Chame depois de qualquer mudança nas evidências.
 private void atualizar() {
-    JLabel[] faixa = {lblEtapa1, lblEtapa2, lblEtapa3, lblEtapa4, lblEtapa5};
-    modeloPend.clear();
-    int regras = 0, cumpridas = 0;
-
-    for (int i = 0; i < ETAPAS.length; i++) {
-        String exigido = TIPO_OBRIGATORIO[i];
-        String status;
-        if (exigido == null) {
-            status = "Sem regra";
-        } else {
+    JLabel[] faixa={lblEtapa1,lblEtapa2,lblEtapa3,lblEtapa4,lblEtapa5};
+    modeloPend.clear(); int regras=0,cumpridas=0;
+    for(int i=0;i<ETAPAS.length;i++) {
+        String exigido=TIPO_OBRIGATORIO[i]; String status;
+        if(exigido==null) status="Sem regra";
+        else {
             regras++;
-            if (existe(ETAPAS[i], exigido)) {
-                cumpridas++;
-                status = "Completo";
-            } else {
-                status = "Pendente";
-                modeloPend.addElement(ETAPAS[i] + ": falta " + exigido.toLowerCase());
-            }
+            if(existe(ETAPAS[i],exigido)){cumpridas++;status="Completo";}
+            else {status="Pendente";modeloPend.addElement(ETAPAS[i]+": falta "+exigido.toLowerCase());}
         }
-        faixa[i].setText("<html><center><b>" + (i + 1) + ". " + ETAPAS[i]
-                + "</b><br>" + status + "</center></html>");
+        faixa[i].setText("<html><center><b>"+(i+1)+". "+ETAPAS[i]+"</b><br>"+status+"</center></html>");
     }
-
-    int pct = (regras == 0) ? 100 : cumpridas * 100 / regras;
+    int pct=regras==0?100:cumpridas*100/regras;
     barCompletude.setValue(pct);
-    lblCompletude.setText("Completude: " + cumpridas + " de " + regras + " regras (" + pct + "%)");
-    lblPendTitulo.setText("Pendências (" + modeloPend.size() + ")");
-
-    boolean pronto = modeloPend.isEmpty();
-    btnEncerrar.setEnabled(pronto);
-    lblBloqueio.setText(pronto ? "Pronto para encerrar"
-            : "Bloqueado: " + modeloPend.size() + " pendência(s)");
+    lblCompletude.setText("Completude: "+cumpridas+" de "+regras+" regras ("+pct+"%)");
+    lblPendTitulo.setText("Pendências ("+modeloPend.size()+")");
+    Chamado chamado=AppService.porNumero(numero);
+    boolean concluido=chamado!=null && "Concluído".equals(chamado.status());
+    boolean pronto=modeloPend.isEmpty(); btnEncerrar.setEnabled(pronto && !concluido);
+    lblBloqueio.setText(concluido?"Chamado concluído":(pronto?"Pronto para encerrar":"Bloqueado: "+modeloPend.size()+" pendência(s)"));
 }
-
 private void filtrar() {
     if (cmbFiltro.getSelectedIndex() <= 0) {
         sorter.setRowFilter(null); // "Todas as etapas"
     } else {
         String etapa = cmbFiltro.getSelectedItem().toString();
+        if("Validação".equals(etapa))etapa="Validação do usuário";
         sorter.setRowFilter(RowFilter.regexFilter("^" + Pattern.quote(etapa) + "$", 0));
     }
 }
 
 private void adicionarEvidencia() {
-    TelaEvidencia dlg = new TelaEvidencia(this, true);
-    String sugerida = cmbFiltro.getSelectedIndex() > 0
-            ? cmbFiltro.getSelectedItem().toString() : "Teste";
-    dlg.preparar(numero, sugerida);
-    dlg.setVisible(true);
-
-    if (dlg.isSalvo()) {
-        String descricao = dlg.getTexto();
-        if (dlg.getAnexo() != null) {
-            descricao += " [anexo: " + dlg.getAnexo().getName() + "]";
-        }
-        modelo.addRow(new Object[]{dlg.getEtapa(), dlg.getTipo(), descricao,
-                "Maria Souza", LocalDateTime.now().format(FMT)});
-        atualizar();
-    }
+    TelaEvidencia dlg=new TelaEvidencia(this,true);
+    String sugerida=cmbFiltro.getSelectedIndex()>0?cmbFiltro.getSelectedItem().toString():"Identificação";
+    if("Validação".equals(sugerida))sugerida="Validação do usuário";
+    dlg.preparar(numero,sugerida); dlg.setVisible(true);
+    if(dlg.isSalvo()) try {
+        Chamado chamado=AppService.porNumero(numero);
+        AppService.adicionarEvidencia(chamado.id(),dlg.getEtapa(),dlg.getTipo(),dlg.getTexto(),dlg.getAnexo()==null?null:dlg.getAnexo().toPath(),Sessao.usuario().id());
+        carregarEvidencias(); atualizar();
+    } catch(RuntimeException ex) { JOptionPane.showMessageDialog(this,ex.getMessage(),"Erro",JOptionPane.ERROR_MESSAGE); }
 }
-
 private void encerrar() {
-    int r = JOptionPane.showConfirmDialog(this,
-            "Encerrar o chamado " + numero + "?", "Confirmação", JOptionPane.YES_NO_OPTION);
-    if (r == JOptionPane.YES_OPTION) {
-        JOptionPane.showMessageDialog(this, "Chamado " + numero + " encerrado.");
-        dispose();
-        new TelaLista().setVisible(true);
-    }
-}
-
-private void voltar() {
+    int r=JOptionPane.showConfirmDialog(this,"Concluir o chamado "+numero+"?","Confirmação",JOptionPane.YES_NO_OPTION);
+    if(r==JOptionPane.YES_OPTION) try {
+        Chamado chamado=AppService.porNumero(numero); AppService.concluir(chamado.id());
+        JOptionPane.showMessageDialog(this,"Chamado "+numero+" concluído."); dispose(); new TelaLista().setVisible(true);
+    } catch(RuntimeException ex) { JOptionPane.showMessageDialog(this,ex.getMessage(),"Não foi possível concluir",JOptionPane.WARNING_MESSAGE); }
+}private void voltar() {
     dispose();
     new TelaLista().setVisible(true);
 }
@@ -194,7 +179,7 @@ private void voltar() {
         lblEtapa5 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setPreferredSize(new java.awt.Dimension(1024, 720));
+        setPreferredSize(new java.awt.Dimension(1024, 750));
         setResizable(false);
         getContentPane().setLayout(null);
 
@@ -278,7 +263,7 @@ private void voltar() {
         pnlPendencias.add(barCompletude);
         barCompletude.setBounds(16, 296, 260, 14);
 
-        lblRegras.setText("<html>Regras: Identificação exige descrição; Teste exige resultado de teste; Validação exige aprovação.</html>");
+        lblRegras.setText("<html>Obrigatórias: Erro, Correção, Teste e Validação.</html>");
         lblRegras.setPreferredSize(new java.awt.Dimension(260, 20));
         pnlPendencias.add(lblRegras);
         lblRegras.setBounds(16, 332, 260, 53);
@@ -386,3 +371,14 @@ private void voltar() {
     private javax.swing.JTable tblEvidencias;
     // End of variables declaration//GEN-END:variables
 }
+
+
+
+
+
+
+
+
+
+
+

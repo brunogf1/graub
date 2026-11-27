@@ -1,5 +1,8 @@
 package view;
 
+import app.Chamado;
+import app.AppService;
+
 import javax.swing.JOptionPane;
 
 public class TelaCadastro extends javax.swing.JDialog {
@@ -7,19 +10,33 @@ public class TelaCadastro extends javax.swing.JDialog {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaCadastro.class.getName());
 
     private boolean salvo = false;
-    private String numero, titulo, analista;
+    private Long chamadoId;
+    private String numero, titulo, analista, descricao;
     
     public TelaCadastro(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        cmbAnalista.setModel(new javax.swing.DefaultComboBoxModel<>(AppService.responsaveis().toArray(String[]::new)));
         setLocationRelativeTo(parent);
         btnSalvar.addActionListener(e -> salvar());
         btnCancelar.addActionListener(e -> dispose());
     }
 
+    public void prepararEdicao(Chamado chamado) {
+        chamadoId = chamado.id();
+        txtNumero.setText(chamado.numero());
+        txtNumero.setEditable(false);
+        txtTitulo.setText(chamado.titulo());
+        descricao=chamado.descricao();
+        cmbAnalista.setSelectedItem(chamado.responsavel());
+        setTitle("Editar Chamado");
+        lblTitulo.setText("Editar Chamado");
+    }
+    public Long getChamadoId() { return chamadoId; }
     public boolean isSalvo() {return salvo;}
     public String getNumero() {return numero;}
     public String getTitulo() {return titulo;}
+    public String getDescricao() {return descricao;}
     public String getAnalista() {return analista;}
     
     private void salvar(){
@@ -35,8 +52,21 @@ public class TelaCadastro extends javax.swing.JDialog {
             return;
         }
         
+        javax.swing.JTextArea campoDescricao=new javax.swing.JTextArea(6,34);
+        campoDescricao.setLineWrap(true);
+        campoDescricao.setWrapStyleWord(true);
+        campoDescricao.setText(descricao==null?"":descricao);
+        int confirmacao=JOptionPane.showConfirmDialog(this,
+                new Object[]{"Descrição do chamado:",new javax.swing.JScrollPane(campoDescricao)},
+                "Descrição",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);
+        if(confirmacao!=JOptionPane.OK_OPTION)return;
+        if(campoDescricao.getText().isBlank()){
+            JOptionPane.showMessageDialog(this,"Informe a descrição do chamado.","Atenção",JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         numero = n;
         titulo = t;
+        descricao = campoDescricao.getText().trim();
         analista = cmbAnalista.getSelectedItem().toString();
         salvo = true;
         dispose();
@@ -152,3 +182,10 @@ public class TelaCadastro extends javax.swing.JDialog {
     private javax.swing.JTextField txtTitulo;
     // End of variables declaration//GEN-END:variables
 }
+
+
+
+
+
+
+

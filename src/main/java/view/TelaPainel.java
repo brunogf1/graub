@@ -1,5 +1,8 @@
 package view;
 
+import app.AppService;
+import app.Chamado;
+
 import javax.swing.JOptionPane;
 import javax.swing.JProgressBar;
 import javax.swing.JTable;
@@ -19,8 +22,10 @@ public TelaPainel() {
     initComponents();
     setLocationRelativeTo(null);
     configurarTabela();
-    carregarDadosFicticios();
+    carregarDadosChamados();
     aplicarFiltro();
+
+    if (app.Sessao.usuario()!=null) lblAnalista.setText("Analista: " + app.Sessao.usuario().nome());
     configurarEventos();
 }
 
@@ -33,6 +38,7 @@ private void configurarEventos() {
         new TelaLista().setVisible(true);
     });
     btnSair.addActionListener(e -> {
+        app.Sessao.encerrar();
         dispose();
         new TelaLogin().setVisible(true);
     });
@@ -40,7 +46,7 @@ private void configurarEventos() {
 
 private void configurarTabela() {
     modelo = new DefaultTableModel(
-            new Object[]{"Chamado", "Título", "Analista", "Pendências", "Completude"}, 0) {
+            new Object[]{"Chamado", "Título", "Analista", "Pendências", "Completude", "Status"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -60,18 +66,16 @@ private void configurarTabela() {
     tblPainel.getColumnModel().getColumn(3).setPreferredWidth(250);
     tblPainel.getColumnModel().getColumn(4).setPreferredWidth(200);
     tblPainel.getColumnModel().getColumn(4).setCellRenderer(new BarraRenderer());
+    tblPainel.getColumnModel().getColumn(5).setMinWidth(0);
+    tblPainel.getColumnModel().getColumn(5).setMaxWidth(0);
+    tblPainel.getColumnModel().getColumn(5).setWidth(0);
 }
 
-// Dados fictícios; depois vêm do banco (a completude é a mesma conta da tela de detalhe).
-private void carregarDadosFicticios() {
-    modelo.addRow(new Object[]{"10234", "Erro ao emitir relatório de estoque", "Maria Souza", "Resultado de teste; aprovação do usuário", 33});
-    modelo.addRow(new Object[]{"10231", "Lentidão na tela de pedidos", "Carlos Lima", "Resultado de teste; aprovação do usuário", 33});
-    modelo.addRow(new Object[]{"10219", "Falha na importação de planilha", "João Pereira", "Aprovação do usuário", 67});
-    modelo.addRow(new Object[]{"10208", "Divergência no saldo de lote", "Maria Souza", "Descrição da identificação", 67});
-    modelo.addRow(new Object[]{"10227", "Ajuste de máscara de CPF", "Maria Souza", "-", 100});
-    modelo.addRow(new Object[]{"10212", "Permissão de acesso ao módulo fiscal", "Carlos Lima", "-", 100});
+private void carregarDadosChamados() {
+    modelo.setRowCount(0);
+    cmbAnalista.setModel(new javax.swing.DefaultComboBoxModel<>(java.util.stream.Stream.concat(java.util.stream.Stream.of("Todos"),AppService.responsaveis().stream()).toArray(String[]::new)));
+    for(Chamado c:AppService.listar("")) modelo.addRow(new Object[]{c.numero(),c.titulo(),c.responsavel(),c.pendencias().isBlank()?"-":c.pendencias(),c.completude(),c.status()});
 }
-
 // Desenha a barra de progresso dentro da célula
 private static class BarraRenderer extends JProgressBar implements TableCellRenderer {
     BarraRenderer() {
@@ -94,7 +98,8 @@ private void aplicarFiltro() {
         @Override
         public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
             boolean okAnalista = analista.equals("Todos") || e.getStringValue(2).equals(analista);
-            boolean okPend = !soPend || ((Integer) e.getValue(4)) < 100;
+            String status=String.valueOf(e.getValue(5));
+            boolean okPend = !soPend || (!encerrado(status) && (Integer)e.getValue(4)<100);
             return okAnalista && okPend;
         }
     });
@@ -102,24 +107,31 @@ private void aplicarFiltro() {
 }
 
 // Indicadores calculados sobre todas as linhas do modelo
-private void atualizarKpis() {
-    int total = modelo.getRowCount();
-    int comPend = 0, soma = 0;
-    for (int i = 0; i < total; i++) {
-        int pct = (Integer) modelo.getValueAt(i, 4);
-        soma += pct;
-        if (pct < 100) {
-            comPend++;
-        }
-    }
-    lblKpi1Valor.setText(String.valueOf(total));
-    lblKpi2Valor.setText(String.valueOf(comPend));
-    lblKpi3Valor.setText(String.valueOf(total - comPend));
-    lblKpi4Valor.setText((total == 0 ? 0 : soma / total) + "%");
-    lblRodape.setText("Mostrando " + tblPainel.getRowCount() + " de " + total
-            + " chamados. Completude = regras cumpridas ÷ regras obrigatórias (dados fictícios).");
+private boolean encerrado(String status) {
+    return "Concluído".equalsIgnoreCase(status)||"Encerrado".equalsIgnoreCase(status);
 }
 
+private void atualizarKpis() {
+    int total=modelo.getRowCount();
+    int abertos=0,comPendencias=0,prontosParaEncerrar=0,soma=0;
+    for(int i=0;i<total;i++) {
+        int percentual=(Integer)modelo.getValueAt(i,4);
+        String status=String.valueOf(modelo.getValueAt(i,5));
+        boolean encerrado=encerrado(status);
+        soma+=percentual;
+        if(!encerrado) {
+            abertos++;
+            if(percentual==100)prontosParaEncerrar++;
+            else comPendencias++;
+        }
+    }
+    lblKpi1Valor.setText(String.valueOf(abertos));
+    lblKpi2Valor.setText(String.valueOf(comPendencias));
+    lblKpi3Valor.setText(String.valueOf(prontosParaEncerrar));
+    lblKpi4Valor.setText((total==0?0:soma/total)+"%");
+    lblRodape.setText("Mostrando "+tblPainel.getRowCount()+" de "+total
+            +" chamados. Completude calculada sobre as evidências obrigatórias.");
+}
 private void abrirSelecionado() {
     int linha = tblPainel.getSelectedRow();
     if (linha < 0) {
@@ -165,7 +177,7 @@ private void abrirSelecionado() {
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Evidências de Chamados");
-        setPreferredSize(new java.awt.Dimension(1024, 720));
+        setPreferredSize(new java.awt.Dimension(1024, 750));
         setResizable(false);
         getContentPane().setLayout(null);
 
@@ -393,3 +405,9 @@ private void abrirSelecionado() {
     private javax.swing.JTable tblPainel;
     // End of variables declaration//GEN-END:variables
 }
+
+
+
+
+
+
